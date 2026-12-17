@@ -20,14 +20,14 @@ public record ModMetadata : IModMetadata
 
     public List<string>? Contributors { get; init; }
 
-    public SemanticVersioning.Version Version { get; init; } = new("1.1.5");
+    public SemanticVersioning.Version Version { get; init; } = new("2.0.0");
 
     /// <summary>
     /// A hard gate: a mod outside the range loads nothing and logs nothing, so
     /// silence at startup means this line rather than a bug. "~4.1.5" is
     /// &gt;=4.1.5 &lt;4.2.0.
     /// </summary>
-    public SemanticVersioning.Range SptVersion { get; init; } = new("~4.1.5");
+    public SemanticVersioning.Range SptVersion { get; init; } = new("~5.0.0");
 
     public List<string>? Incompatibilities { get; init; }
 

@@ -115,7 +115,9 @@ namespace UltrawideStash.Client
 
             _resolved = true;
 
-            var handler = AccessTools.TypeByName("SPT.Common.Http.RequestHandler");
+            // SPT 5: referenced directly. Looked up by name it was not found, because this plugin loads before
+            // SPT's own and its library (SPTushonka.Common) wasn't loaded yet; a direct reference loads it.
+            var handler = typeof(SPTushonka.Common.Http.RequestHandler);
 
             if (handler == null) return false;
 

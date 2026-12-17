@@ -8,20 +8,33 @@
     <AssemblyName>UltrawideStash.Server</AssemblyName>
 
     <!-- Must match ModMetadata.Version. Two places, and they have to agree. -->
-    <Version>1.1.5</Version>
+    <Version>2.0.0</Version>
 
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
+  <!--
+    SPT 5: compiled against the server assemblies in the install (there is no 5.0 NuGet), so the
+    build always matches the server it runs on.  dotnet build -c Release -p:SPTPath="H:\SPT5.X"
+  -->
+  <PropertyGroup>
+    <SPTPath Condition="'$(SPTPath)' == ''">$(SPT_PATH)</SPTPath>
+    <SPTPath Condition="'$(SPTPath)' != ''">$(SPTPath.TrimEnd('\'))</SPTPath>
+    <SPTRuntimePath>$(SPTPath)\SPT_Runtime</SPTRuntimePath>
+  </PropertyGroup>
+
+  <Target Name="ValidateSPTPath" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('$(SPTRuntimePath)\SPTarkov.Server.Core.dll')" Text="SPTPath ('$(SPTPath)') has no SPT_Runtime\SPTarkov.Server.Core.dll. e.g. -p:SPTPath=H:\SPT5.X" />
+  </Target>
+
   <ItemGroup>
-    <PackageReference Include="SPTarkov.Reflection" Version="4.1.2">
-      <ExcludeAssets>runtime</ExcludeAssets>
-    </PackageReference>
-    <PackageReference Include="SPTarkov.Server.Core" Version="4.1.2">
-      <ExcludeAssets>runtime</ExcludeAssets>
-    </PackageReference>
+    <Reference Include="SPTarkov.Server.Core"><HintPath>$(SPTRuntimePath)\SPTarkov.Server.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SPTarkov.Reflection"><HintPath>$(SPTRuntimePath)\SPTarkov.Reflection.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SPTarkov.Common"><HintPath>$(SPTRuntimePath)\SPTarkov.Common.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SPTarkov.DI"><HintPath>$(SPTRuntimePath)\SPTarkov.DI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="SemanticVersioning"><HintPath>$(SPTRuntimePath)\SemanticVersioning.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="0Harmony"><HintPath>$(SPTRuntimePath)\0Harmony.dll</HintPath><Private>false</Private></Reference>
   </ItemGroup>
 
 </Project>
-

@@ -27,8 +27,18 @@ public class LoadedProfileTests
         Template = new MongoId("5d1b36a186f7742523398433"),
         ParentId = parent,
         SlotId = "hideout",
-        Location = location,
+        // SPT 5 types Location as an ItemLocationOrIndex union: a grid location or a number.
+        Location = AsLocation(location),
     };
+
+    // Built with if/return: switching or matching on a union type needs C# preview features.
+    private static ItemLocationOrIndex? AsLocation(object? location)
+    {
+        if (location == null) return default(ItemLocationOrIndex?);
+        if (location is ItemLocation grid) return new ItemLocationOrIndex(grid);
+        if (location is int index) return new ItemLocationOrIndex(index);
+        return (ItemLocationOrIndex)location;
+    }
 
     [Fact]
     public void AMoveLandsInAnItemLocation()
@@ -39,28 +49,28 @@ public class LoadedProfileTests
 
         Assert.Equal(1, written);
 
-        var loc = Assert.IsType<ItemLocation>(tank.Location);
+        var loc = Assert.IsType<ItemLocation>(tank.Location?.Value);
         Assert.Equal(11, loc.X);
         Assert.Equal(2, loc.Y);
         Assert.Equal(ItemRotation.Vertical, loc.R);
     }
 
     /// <summary>
-    /// A freshly loaded profile holds each location as a raw JsonElement. Editing a
-    /// parsed copy of that and not assigning it back would change nothing -- the exact
-    /// shape of "the log says moved and the stash says otherwise".
+    /// A location as a loaded profile holds it: read from JSON through SPT's own converter.
+    /// The move must land in the profile's item, not in a copy -- the exact shape of
+    /// "the log says moved and the stash says otherwise". (On 4.1 this was a raw JsonElement.)
     /// </summary>
     [Fact]
-    public void AMoveLandsInALocationStillHeldAsJson()
+    public void AMoveLandsInALocationReadFromJson()
     {
-        var raw = JsonDocument.Parse("{\"x\":3,\"y\":36,\"r\":\"Vertical\",\"isSearched\":true}").RootElement;
-        var tank = At(Tank, raw);
+        var parsed = JsonSerializer.Deserialize<ItemLocationOrIndex>("{\"x\":3,\"y\":36,\"r\":1,\"isSearched\":true}");
+        var tank = At(Tank, parsed);
 
         var written = ProfileStore.ApplyToItems([tank], [new StashRepack.Move(Tank, 3, 36, 11, 2)]);
 
         Assert.Equal(1, written);
 
-        var loc = Assert.IsType<ItemLocation>(tank.Location);
+        var loc = Assert.IsType<ItemLocation>(tank.Location?.Value);
         Assert.Equal(11, loc.X);
         Assert.Equal(2, loc.Y);
     }
@@ -77,7 +87,7 @@ public class LoadedProfileTests
         Assert.Equal(Table, tank.ParentId);
         Assert.Equal("hideout", tank.SlotId);
 
-        var loc = Assert.IsType<ItemLocation>(tank.Location);
+        var loc = Assert.IsType<ItemLocation>(tank.Location?.Value);
         Assert.Equal(0, loc.X);
         Assert.Equal(4, loc.Y);
     }
@@ -91,7 +101,7 @@ public class LoadedProfileTests
         var written = ProfileStore.ApplyToItems([mag], [new StashRepack.Move(Mag, 0, 0, 5, 5)]);
 
         Assert.Equal(0, written);
-        Assert.Equal(3, mag.Location);
+        Assert.Equal(3, mag.Location?.Value);
     }
 
     [Fact]
@@ -105,7 +115,7 @@ public class LoadedProfileTests
 
         Assert.Equal(1, written);
 
-        var untouched = Assert.IsType<ItemLocation>(other.Location);
+        var untouched = Assert.IsType<ItemLocation>(other.Location?.Value);
         Assert.Equal(1, untouched.X);
         Assert.Equal(1, untouched.Y);
     }

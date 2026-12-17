@@ -144,13 +144,8 @@ namespace UltrawideStash.Client
 
                 SimpleStashPanelShowInRaid = InRaidIndex(SimpleStashPanelShow);
 
-                // Required. Without it the plugin cannot tell the stash from a crate
-                // in raid, and widening a raid screen is exactly what must not happen.
-                if (SimpleStashPanelShowInRaid < 0)
-                {
-                    Fail("SimpleStashPanel.Show has no inRaid parameter");
-                    return;
-                }
+                // SPT 5 (EFT 1.3.5) dropped Show's inRaid parameter. Without it, InRaid falls
+                // back to the game world: one that exists and is not the hideout's is a raid.
 
                 var itemsPanel = AccessTools.TypeByName("EFT.UI.ItemsPanel");
 
@@ -172,7 +167,7 @@ namespace UltrawideStash.Client
                     return;
                 }
 
-                GridViewGrid = AccessTools.Field(GridView, "Grid");
+                GridViewGrid = Il2CppFields.Field(GridView, "Grid");
 
                 if (GridViewGrid == null)
                 {
@@ -203,7 +198,7 @@ namespace UltrawideStash.Client
 
                 var compound = AccessTools.TypeByName("EFT.InventoryLogic.CompoundItem");
 
-                if (compound != null) CompoundItemGrids = AccessTools.Field(compound, "Grids");
+                if (compound != null) CompoundItemGrids = Il2CppFields.Field(compound, "Grids");
 
                 Ready = true;
             }
@@ -241,9 +236,28 @@ namespace UltrawideStash.Client
         /// </summary>
         internal static bool InRaid(object[] args, int index)
         {
-            if (args == null || index < 0 || index >= args.Length) return true;
+            if (index < 0) return RaidWorldPresent();
+
+            if (args == null || index >= args.Length) return true;
 
             return !(args[index] is bool inRaid) || inRaid;
+        }
+
+        /// <summary>
+        /// A raid is on when there is a game world and it is not the hideout's. Used where
+        /// 1.3.5 no longer passes inRaid. An unreadable world counts as a raid (the safe side).
+        /// </summary>
+        internal static bool RaidWorldPresent()
+        {
+            try
+            {
+                var world = Comfort.Common.Singleton<EFT.GameWorld>.Instance;
+                return world != null && world.TryCast<global::HideoutGameWorld>() == null;
+            }
+            catch
+            {
+                return true;
+            }
         }
 
         /// <summary>
@@ -254,14 +268,12 @@ namespace UltrawideStash.Client
         {
             try
             {
-                if (compoundItem == null || CompoundItemGrids == null) return 0;
-                if (!CompoundItemGrids.DeclaringType.IsInstanceOfType(compoundItem)) return 0;
+                // SPT 5 / IL2CPP: typed; an Il2CppReferenceArray is not a System.Array.
+                var grids = compoundItem.TryCast<EFT.InventoryLogic.CompoundItem>()?.Grids;
 
-                var grids = CompoundItemGrids.GetValue(compoundItem) as Array;
+                if (grids == null || grids.Length == 0 || grids[0] == null) return 0;
 
-                if (grids == null || grids.Length == 0 || grids.GetValue(0) == null) return 0;
-
-                return (int)GridWidth.GetValue(grids.GetValue(0), null);
+                return grids[0].GridWidth;
             }
             catch
             {

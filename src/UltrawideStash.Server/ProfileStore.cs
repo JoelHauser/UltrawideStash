@@ -366,10 +366,9 @@ public static class ProfileStore
                 loc.Y = transfer.ToY;
             }
 
-            // Assigned back even when it was already an ItemLocation: a freshly loaded
-            // profile holds a JsonElement here, and editing a parsed copy of that would
-            // change nothing.
-            item.Location = loc;
+            // Assigned back even when it was already an ItemLocation, so the edit is the
+            // profile's own. SPT 5 types Location as ItemLocationOrIndex (location or index).
+            item.Location = new ItemLocationOrIndex(loc);
             written++;
         }
 
@@ -377,16 +376,11 @@ public static class ProfileStore
     }
 
     /// <summary>
-    /// The item's grid placement, or null when it has none. SPT holds a location as a
-    /// raw <see cref="JsonElement"/> until something parses it, and as an
-    /// <see cref="ItemLocation"/> after; a magazine's is a bare number either way.
+    /// The item's grid placement, or null when it has none. SPT 5 holds a location as an
+    /// ItemLocationOrIndex union: an <see cref="ItemLocation"/> for a grid position, or a
+    /// bare number for a cartridge stack in a magazine.
     /// </summary>
-    private static ItemLocation? GridLocationOf(Item item) => item.Location switch
-    {
-        ItemLocation loc => loc,
-        JsonElement { ValueKind: JsonValueKind.Object } => item.GetParsedLocation(),
-        _ => null,
-    };
+    private static ItemLocation? GridLocationOf(Item item) => item.Location?.Value as ItemLocation;
 
     private static int ReadInt(JsonObject loc, string name)
     {

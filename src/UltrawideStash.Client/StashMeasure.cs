@@ -257,7 +257,7 @@ namespace UltrawideStash.Client
 
             try
             {
-                var rect = panel.transform as RectTransform;
+                var rect = panel.transform?.TryCast<RectTransform>();
 
                 if (rect == null) return;
 
@@ -325,7 +325,7 @@ namespace UltrawideStash.Client
         /// </summary>
         private static string ApplyWiden(Component gridView, float reservePerPanel)
         {
-            var gridRect = gridView.transform as RectTransform;
+            var gridRect = gridView.transform?.TryCast<RectTransform>();
 
             if (gridRect == null) return "cannot widen: the grid has no RectTransform.";
 
@@ -346,7 +346,7 @@ namespace UltrawideStash.Client
             var columns = (int)GameTypes.GridWidth.GetValue(grid, null);
             var rows = (int)GameTypes.GridHeight.GetValue(grid, null);
 
-            var gridRect = gridView.transform as RectTransform;
+            var gridRect = gridView.transform?.TryCast<RectTransform>();
             var canvas = gridView.GetComponentInParent<Canvas>();
 
             var scale = canvas != null ? canvas.scaleFactor : 1f;
@@ -361,8 +361,8 @@ namespace UltrawideStash.Client
             sb.AppendLine(string.Format(
                 "stash grid {0}x{1} cells; rect {2:0.0}x{3:0.0} px (a {0}-wide grid draws at {4} px)",
                 columns, rows,
-                gridRect != null ? gridRect.rect.width : 0f,
-                gridRect != null ? gridRect.rect.height : 0f,
+                gridRect != null ? UMath.Width(gridRect.rect) : 0f,
+                gridRect != null ? UMath.Height(gridRect.rect) : 0f,
                 WidthOfColumns(columns)));
 
             AppendOutOfBounds(sb, grid);
@@ -378,7 +378,7 @@ namespace UltrawideStash.Client
 
             sb.AppendLine(string.Format(
                 "canvas width {0:0.0} px; widest ancestor that stretches with it: {1:0.0} px",
-                canvas != null ? ((RectTransform)canvas.rootCanvas.transform).rect.width : Screen.width / scale,
+                canvas != null ? UMath.Width((canvas.rootCanvas.transform.Cast<RectTransform>()).rect) : Screen.width / scale,
                 chain.WidestStretch));
 
             if (chain.Cap != null)
@@ -441,7 +441,7 @@ namespace UltrawideStash.Client
             // effect on the next server start -- the grid on screen was built before
             // this ran -- which is the same rule ScreenFit follows in LoadingRaid.
             var canvasWidth = canvas != null
-                ? (int)Math.Round(((RectTransform)canvas.rootCanvas.transform).rect.width)
+                ? (int)Math.Round(UMath.Width((canvas.rootCanvas.transform.Cast<RectTransform>()).rect))
                 : (int)Math.Round(Screen.width / scale);
 
             // The one line that settles whether the stash looks right.
@@ -455,7 +455,7 @@ namespace UltrawideStash.Client
             if (gridRect != null)
             {
                 var viewport = chain.Usable - chain.Chrome;
-                var drawn = gridRect.rect.width;
+                var drawn = UMath.Width(gridRect.rect);
                 var spare = viewport - drawn;
 
                 string verdict;
@@ -505,13 +505,12 @@ namespace UltrawideStash.Client
 
             try
             {
-                var items = GameTypes.OutOfBoundsItems.GetValue(grid, null) as IEnumerable;
+                // SPT 5 / IL2CPP: typed; an Il2CppSystem enumerable is not a System IEnumerable.
+                var items = grid.TryCast<EFT.InventoryLogic.Grid>()?.OutOfBoundsItems;
 
                 if (items == null) return;
 
-                var count = 0;
-
-                foreach (var _ in items) count++;
+                var count = SPTushonka.Reflection.Il2Cpp.Il2CppConversions.ToManagedList(items).Count;
 
                 sb.AppendLine(count == 0
                     ? "out-of-bounds items: none"
@@ -538,7 +537,8 @@ namespace UltrawideStash.Client
 
             try
             {
-                var layout = GameTypes.GridLayout.GetValue(grid, null) as ICollection;
+                var layout = grid.TryCast<EFT.InventoryLogic.Grid>()?.Layout
+                    ?.TryCast<Il2CppSystem.Collections.Generic.IReadOnlyCollection<bool>>();
 
                 if (layout == null) return;
 
@@ -574,11 +574,11 @@ namespace UltrawideStash.Client
         {
             if (cap == null || canvas == null) return;
 
-            var parent = cap.parent as RectTransform;
+            var parent = cap.parent?.TryCast<RectTransform>();
 
             if (parent == null) return;
 
-            var canvasRect = (RectTransform)canvas.transform;
+            var canvasRect = canvas.transform.Cast<RectTransform>();
 
             sb.AppendLine(string.Format(
                 "panel map -- '{0}' and below, left to right, in canvas px:", parent.name));
@@ -586,7 +586,7 @@ namespace UltrawideStash.Client
             AppendPanelLevel(sb, parent, cap, canvasRect, 0);
 
             sb.AppendLine(string.Format(
-                "canvas spans 0.0 to {0:0.0} px", canvasRect.rect.width));
+                "canvas spans 0.0 to {0:0.0} px", UMath.Width(canvasRect.rect)));
         }
 
         /// <summary>
@@ -621,7 +621,7 @@ namespace UltrawideStash.Client
 
             for (var i = 0; i < parent.childCount; i++)
             {
-                var child = parent.GetChild(i) as RectTransform;
+                var child = parent.GetChild(i)?.TryCast<RectTransform>();
 
                 if (child == null) continue;
 
@@ -640,7 +640,7 @@ namespace UltrawideStash.Client
             foreach (var row in rows)
             {
                 var node = row.Node;
-                var stretches = Mathf.Abs(node.anchorMax.x - node.anchorMin.x) > 0.001f;
+                var stretches = UMath.Abs(node.anchorMax.x - node.anchorMin.x) > 0.001f;
                 var isCap = ReferenceEquals(node, cap);
 
                 // A gap wide enough for a column is room the stash could be using.
@@ -664,7 +664,7 @@ namespace UltrawideStash.Client
                     isCap ? "  <-- the stash panel" : string.Empty,
                     row.Left,
                     row.Right,
-                    node.rect.width,
+                    UMath.Width(node.rect),
                     node.anchorMin.x,
                     node.anchorMax.x,
                     stretches ? "STRETCH" : "fixed",
@@ -680,7 +680,7 @@ namespace UltrawideStash.Client
                 // chain, so descending into it would say everything twice.
                 var worthDescending = !isCap
                     && depth + 1 < PanelMapDepth
-                    && node.rect.width >= PanelMapMinWidth
+                    && UMath.Width(node.rect) >= PanelMapMinWidth
                     && node.childCount > 0
                     && node.gameObject.activeInHierarchy;
 
@@ -752,17 +752,17 @@ namespace UltrawideStash.Client
 
             try
             {
-                var corners = new Vector3[4];
+                var corners = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4); // IL2CPP array: filled in place
                 node.GetWorldCorners(corners);
 
                 // Bottom-left and bottom-right, taken into the canvas's local space.
                 var a = canvasRect.InverseTransformPoint(corners[0]).x;
                 var b = canvasRect.InverseTransformPoint(corners[3]).x;
 
-                var origin = canvasRect.rect.xMin;
+                var origin = UMath.XMin(canvasRect.rect);
 
-                left = Mathf.Min(a, b) - origin;
-                right = Mathf.Max(a, b) - origin;
+                left = UMath.Min(a, b) - origin;
+                right = UMath.Max(a, b) - origin;
 
                 return true;
             }
@@ -795,20 +795,20 @@ namespace UltrawideStash.Client
 
             while (node != null && depth < 24)
             {
-                var stretches = Mathf.Abs(node.anchorMax.x - node.anchorMin.x) > 0.001f;
+                var stretches = UMath.Abs(node.anchorMax.x - node.anchorMin.x) > 0.001f;
 
-                if (stretches && node.rect.width > widestStretch)
+                if (stretches && UMath.Width(node.rect) > widestStretch)
                 {
-                    widestStretch = node.rect.width;
+                    widestStretch = UMath.Width(node.rect);
                 }
 
                 // Below the cap, the narrowest stretching node is the viewport the
                 // grid is actually drawn into. The difference between it and the cap
                 // is the panel's chrome -- toolbar strip and scrollbar -- which stays
                 // the same width however wide the panel gets.
-                if (stretches && cap == null && node.rect.width < viewport)
+                if (stretches && cap == null && UMath.Width(node.rect) < viewport)
                 {
-                    viewport = node.rect.width;
+                    viewport = UMath.Width(node.rect);
                 }
 
                 // The first pinned ancestor is the one that clips, and nothing above
@@ -824,7 +824,7 @@ namespace UltrawideStash.Client
                 // already shows 10.
                 if (!stretches && cap == null && node != from && !SelfSizing(node))
                 {
-                    nearestFixed = node.rect.width;
+                    nearestFixed = UMath.Width(node.rect);
                     cap = node;
                 }
 
@@ -832,8 +832,8 @@ namespace UltrawideStash.Client
                     "  [{0}] {1} | {2:0.0}x{3:0.0} | ax {4:0.00}-{5:0.00} {6} | {7}",
                     depth,
                     node.name,
-                    node.rect.width,
-                    node.rect.height,
+                    UMath.Width(node.rect),
+                    UMath.Height(node.rect),
                     node.anchorMin.x,
                     node.anchorMax.x,
                     stretches ? "STRETCH" : "fixed",
@@ -841,7 +841,7 @@ namespace UltrawideStash.Client
 
                 if (canvas != null && ReferenceEquals(node.gameObject, canvas.gameObject)) break;
 
-                node = node.parent as RectTransform;
+                node = node.parent?.TryCast<RectTransform>();
                 depth++;
             }
 
@@ -849,7 +849,7 @@ namespace UltrawideStash.Client
             // canvas is the only honest ceiling to quote.
             if (widestStretch <= 0f && canvas != null)
             {
-                widestStretch = ((RectTransform)canvas.transform).rect.width;
+                widestStretch = UMath.Width((canvas.transform.Cast<RectTransform>()).rect);
             }
 
             return new Chain(

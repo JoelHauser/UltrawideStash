@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 
 namespace UltrawideStash.Client
 {
@@ -15,7 +15,7 @@ namespace UltrawideStash.Client
     /// "with what else installed, and at what version" -- and the answer belongs in
     /// the same block as the measurement rather than in a follow-up.
     ///
-    /// It reads <c>Chainloader.PluginInfos</c>, which is BepInEx's own registry, so
+    /// It reads <c>IL2CPPChainloader.Instance.Plugins</c>, which is BepInEx's own registry, so
     /// it takes no dependency on any of these mods and does not care whether they are
     /// present. Nothing here is a compatibility shim; it is a census.
     /// </summary>
@@ -46,7 +46,7 @@ namespace UltrawideStash.Client
         {
             try
             {
-                var infos = Chainloader.PluginInfos;
+                var infos = IL2CPPChainloader.Instance.Plugins;
 
                 if (infos == null) return string.Empty;
 

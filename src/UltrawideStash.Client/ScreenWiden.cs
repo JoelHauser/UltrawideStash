@@ -337,7 +337,7 @@ namespace UltrawideStash.Client
                 // about the chrome; the guard puts it back. Adding its overflow to the
                 // chrome is what once left a 19-column grid in a 1296 px panel with an
                 // 84 px black strip beside it.
-                var resized = _guardedCap != null && Math.Abs(_guardedCap.rect.width - _planned) > 2f;
+                var resized = _guardedCap != null && Math.Abs(UMath.Width(_guardedCap.rect) - _planned) > 2f;
 
                 if (said.Overflow > 0f && resized)
                 {
@@ -403,7 +403,7 @@ namespace UltrawideStash.Client
 
             if (cap == null || mask == null) return fallback;
 
-            var chrome = cap.rect.width - mask.rect.width;
+            var chrome = UMath.Width(cap.rect) - UMath.Width(mask.rect);
 
             return chrome >= 8f && chrome <= 200f ? chrome : fallback;
         }
@@ -414,7 +414,7 @@ namespace UltrawideStash.Client
         /// </summary>
         private static RectTransform MaskOf(MonoBehaviour panel)
         {
-            var root = panel != null ? panel.transform as RectTransform : null;
+            var root = panel != null ? panel.transform?.TryCast<RectTransform>() : null;
 
             if (root == null) return null;
 
@@ -426,11 +426,11 @@ namespace UltrawideStash.Client
 
                 foreach (var node in level)
                 {
-                    if (node != root && Clips(node) && node.rect.width >= 200f) return node;
+                    if (node != root && Clips(node) && UMath.Width(node.rect) >= 200f) return node;
 
                     for (var i = 0; i < node.childCount; i++)
                     {
-                        var child = node.GetChild(i) as RectTransform;
+                        var child = node.GetChild(i)?.TryCast<RectTransform>();
 
                         if (child != null) next.Add(child);
                     }
@@ -451,12 +451,12 @@ namespace UltrawideStash.Client
         /// </summary>
         private static float ChromeOf(Component gridView, MonoBehaviour panel)
         {
-            var chain = StashMeasure.ChainOf(gridView.transform as RectTransform, gridView.GetComponentInParent<Canvas>());
+            var chain = StashMeasure.ChainOf(gridView.transform?.TryCast<RectTransform>(), gridView.GetComponentInParent<Canvas>());
             var cap = CapOf(panel);
 
             if (cap == null || chain.Viewport <= 0f) return chain.Chrome;
 
-            return cap.rect.width - chain.Viewport;
+            return UMath.Width(cap.rect) - chain.Viewport;
         }
 
         /// <summary>Frames between looks at an open hideout screen. A field read and a few rects.</summary>
@@ -519,13 +519,13 @@ namespace UltrawideStash.Client
                 fields = trader
                     ? new[]
                     {
-                        AccessTools.Field(type, "_barterSchemePanel"),
-                        AccessTools.Field(type, "_tradingTable"),
+                        Il2CppFields.Field(type, "_barterSchemePanel"),
+                        Il2CppFields.Field(type, "_tradingTable"),
                     }
                     : new[]
                     {
-                        AccessTools.Field(type, "_parent"),
-                        AccessTools.Field(type, "_handoverItemsWindow"),
+                        Il2CppFields.Field(type, "_parent"),
+                        Il2CppFields.Field(type, "_handoverItemsWindow"),
                     };
                 WatchedFields[type] = fields;
             }
@@ -536,7 +536,7 @@ namespace UltrawideStash.Client
 
                 foreach (var field in fields)
                 {
-                    var value = field != null ? field.GetValue(screen) as Component : null;
+                    var value = field != null ? field.GetValue(screen)?.TryCast<Component>() : null;
 
                     if (value == null)
                     {
@@ -582,11 +582,11 @@ namespace UltrawideStash.Client
 
             if (!StashGridFields.TryGetValue(type, out var field))
             {
-                field = AccessTools.Field(type, "_stashGridView");
+                field = Il2CppFields.Field(type, "_stashGridView");
                 StashGridFields[type] = field;
             }
 
-            var fromScreen = field != null ? field.GetValue(screen) as Component : null;
+            var fromScreen = field != null ? field.GetValue(screen)?.TryCast<Component>() : null;
 
             if (fromScreen == null || !fromScreen.gameObject.activeInHierarchy) return null;
 
@@ -595,13 +595,13 @@ namespace UltrawideStash.Client
 
         private static int Size(Transform t)
         {
-            var rt = t as RectTransform;
+            var rt = t?.TryCast<RectTransform>();
 
             if (rt == null) return 0;
 
             var r = rt.rect;
 
-            return (int)Math.Round(r.width) * 7919 + (int)Math.Round(r.height);
+            return (int)Math.Round(UMath.Width(r)) * 7919 + (int)Math.Round(UMath.Height(r));
         }
 
         // ---- planning and applying -------------------------------------------------
@@ -638,7 +638,7 @@ namespace UltrawideStash.Client
                 return sb.ToString();
             }
 
-            var root = screen.transform as RectTransform;
+            var root = screen.transform?.TryCast<RectTransform>();
             var stretched = _kind == StashScreen.Trader ? StretchScreen(cap, root, canvasRt) : null;
 
             // The screen may have been shown this frame; its layout groups have not
@@ -663,7 +663,7 @@ namespace UltrawideStash.Client
             if (_kind == StashScreen.Trader && !Reported.Contains(ReportKey()))
             {
                 sb.AppendLine("trader screen, as laid out (canvas units, y up):");
-                AppendTree(sb, screen.transform as RectTransform, cap, canvasRt, 0);
+                AppendTree(sb, screen.transform?.TryCast<RectTransform>(), cap, canvasRt, 0);
             }
 
             if (panelBox.Width < 300f || panelBox.Width > canvas.Width * 0.6f)
@@ -689,7 +689,7 @@ namespace UltrawideStash.Client
             var obstacles = new List<Obstacle>();
 
             Refs.Clear();
-            Collect(screen.transform as RectTransform, cap, panelBox, canvas, canvasRt, obstacles, 0);
+            Collect(screen.transform?.TryCast<RectTransform>(), cap, panelBox, canvas, canvasRt, obstacles, 0);
 
             foreach (var o in obstacles)
             {
@@ -759,18 +759,16 @@ namespace UltrawideStash.Client
             var min = cap.offsetMin;
             var max = cap.offsetMax;
 
-            cap.offsetMin = new Vector2(
-                min.x + (plan.Left - panelBox.XMin) / parentScale.x,
-                min.y + plan.Lift / parentScale.y);
-            cap.offsetMax = new Vector2(max.x + (plan.Right - panelBox.XMax) / parentScale.x, max.y);
+            cap.offsetMin = new Vector2 { x = min.x + (plan.Left - panelBox.XMin) / parentScale.x, y = min.y + plan.Lift / parentScale.y };
+            cap.offsetMax = new Vector2 { x = max.x + (plan.Right - panelBox.XMax) / parentScale.x, y = max.y };
 
             foreach (var rt in slid)
             {
                 var scale = ScaleOf(rt.parent, canvasRt).x;
                 var dx = plan.Shift / scale;
 
-                rt.offsetMin = new Vector2(rt.offsetMin.x - dx, rt.offsetMin.y);
-                rt.offsetMax = new Vector2(rt.offsetMax.x - dx, rt.offsetMax.y);
+                rt.offsetMin = new Vector2 { x = rt.offsetMin.x - dx, y = rt.offsetMin.y };
+                rt.offsetMax = new Vector2 { x = rt.offsetMax.x - dx, y = rt.offsetMax.y };
             }
 
             // Anchors, pivots or a driver the checks above missed would put the panel
@@ -854,8 +852,8 @@ namespace UltrawideStash.Client
 
             var scale = ScaleOf(root.parent, canvasRt).x;
 
-            root.offsetMin = new Vector2(root.offsetMin.x - left / scale, root.offsetMin.y);
-            root.offsetMax = new Vector2(root.offsetMax.x + right / scale, root.offsetMax.y);
+            root.offsetMin = new Vector2 { x = root.offsetMin.x - left / scale, y = root.offsetMin.y };
+            root.offsetMax = new Vector2 { x = root.offsetMax.x + right / scale, y = root.offsetMax.y };
 
             return string.Format(
                 "stretched: the trader screen was a {0:0} px frame in a {1:0} px canvas; it now spans it.",
@@ -877,7 +875,7 @@ namespace UltrawideStash.Client
 
             for (var i = 0; i < node.childCount; i++)
             {
-                var child = node.GetChild(i) as RectTransform;
+                var child = node.GetChild(i)?.TryCast<RectTransform>();
 
                 if (child == null || !child.gameObject.activeInHierarchy) continue;
 
@@ -889,7 +887,7 @@ namespace UltrawideStash.Client
 
                 foreach (var c in child.GetComponents<Component>())
                 {
-                    if (c != null && !(c is Transform)) names.Add(c.GetType().Name);
+                    if (c != null && !(c?.TryCast<Transform>() != null)) names.Add(c.GetType().Name);
                 }
 
                 sb.AppendLine(string.Format(
@@ -935,7 +933,7 @@ namespace UltrawideStash.Client
 
             for (var i = 0; i < node.childCount; i++)
             {
-                var child = node.GetChild(i) as RectTransform;
+                var child = node.GetChild(i)?.TryCast<RectTransform>();
 
                 if (child == null || child == cap || !child.gameObject.activeInHierarchy) continue;
 
@@ -1004,7 +1002,7 @@ namespace UltrawideStash.Client
 
             for (var i = 0; i < node.childCount; i++)
             {
-                var child = node.GetChild(i) as RectTransform;
+                var child = node.GetChild(i)?.TryCast<RectTransform>();
 
                 // activeSelf, not activeInHierarchy: the panel itself may be hidden.
                 if (child == null || !child.gameObject.activeSelf) continue;
@@ -1067,7 +1065,7 @@ namespace UltrawideStash.Client
             {
                 if (b == null || !b.isActiveAndEnabled || !IsA(b.GetType(), GraphicTypeName)) continue;
 
-                var rt = b.transform as RectTransform;
+                var rt = b.transform?.TryCast<RectTransform>();
 
                 if (rt == null) continue;
 
@@ -1142,7 +1140,7 @@ namespace UltrawideStash.Client
             {
                 if (!a.Rect) continue;
 
-                if ((a.Rect.offsetMin - a.OffsetMin).sqrMagnitude > 0.25f || (a.Rect.offsetMax - a.OffsetMax).sqrMagnitude > 0.25f)
+                if (UMath.SqrMagnitude((UMath.Sub(a.Rect.offsetMin, a.OffsetMin))) > 0.25f || UMath.SqrMagnitude((UMath.Sub(a.Rect.offsetMax, a.OffsetMax))) > 0.25f)
                 {
                     changed = a.Rect.name;
                     break;
@@ -1253,12 +1251,12 @@ namespace UltrawideStash.Client
         private static Verdict Check(Component gridView)
         {
             var sb = new StringBuilder();
-            var gridRect = gridView.transform as RectTransform;
+            var gridRect = gridView.transform?.TryCast<RectTransform>();
             var chain = StashMeasure.ChainOf(gridRect, gridView.GetComponentInParent<Canvas>());
 
             var mask = _panel ? MaskOf(_panel) : null;
-            var viewport = mask != null ? mask.rect.width : chain.Usable - chain.Chrome;
-            var drawn = gridRect != null ? gridRect.rect.width : 0f;
+            var viewport = mask != null ? UMath.Width(mask.rect) : chain.Usable - chain.Chrome;
+            var drawn = gridRect != null ? UMath.Width(gridRect.rect) : 0f;
             var spare = viewport - drawn;
 
             var fit = spare < 0f
@@ -1362,7 +1360,8 @@ namespace UltrawideStash.Client
 
         // ---- geometry and names ----------------------------------------------------
 
-        private static readonly Vector3[] Corners = new Vector3[4];
+        // IL2CPP array: the game fills it in place; a C# array would be copied and stay empty.
+        private static readonly Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3> Corners = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
 
         /// <summary>A transform's rect in the root canvas's own units.</summary>
         private static Box Measure(RectTransform rt, RectTransform canvasRt)
@@ -1378,7 +1377,7 @@ namespace UltrawideStash.Client
         /// <summary>Canvas units per local unit of <paramref name="parent"/>. 1 on any sane screen.</summary>
         private static Vector2 ScaleOf(Transform parent, RectTransform canvasRt)
         {
-            if (parent == null) return Vector2.one;
+            if (parent == null) return UMath.Vector2One;
 
             var p = parent.lossyScale;
             var c = canvasRt.lossyScale;
@@ -1386,13 +1385,13 @@ namespace UltrawideStash.Client
             var x = c.x != 0f ? p.x / c.x : 1f;
             var y = c.y != 0f ? p.y / c.y : 1f;
 
-            return new Vector2(x > 0.001f ? x : 1f, y > 0.001f ? y : 1f);
+            return new Vector2 { x = x > 0.001f ? x : 1f, y = y > 0.001f ? y : 1f };
         }
 
         /// <summary>The pinned ancestor that clips the grid, found the way the character screen's is.</summary>
         private static RectTransform CapOf(MonoBehaviour panel)
         {
-            var rect = panel != null ? panel.transform as RectTransform : null;
+            var rect = panel != null ? panel.transform?.TryCast<RectTransform>() : null;
 
             if (rect == null) return null;
 
@@ -1403,7 +1402,7 @@ namespace UltrawideStash.Client
         {
             var canvas = c.GetComponentInParent<Canvas>();
 
-            return canvas != null ? canvas.rootCanvas.transform as RectTransform : null;
+            return canvas != null ? canvas.rootCanvas.transform?.TryCast<RectTransform>() : null;
         }
 
         /// <summary>The path from the root canvas, for the log.</summary>

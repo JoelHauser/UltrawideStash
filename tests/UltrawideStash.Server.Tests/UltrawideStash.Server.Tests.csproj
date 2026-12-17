@@ -12,12 +12,27 @@
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
 
-    <!--
-      With its runtime assets, unlike the mod, which excludes them so the zip does not
-      ship a second copy of SPT into the server. LoadedProfileTests builds real Item
-      objects, and the test host has no server around it to supply the types.
-    -->
-    <PackageReference Include="SPTarkov.Server.Core" Version="4.1.2" />
+
+  </ItemGroup>
+
+  <!--
+    SPT 5: the server assemblies come from the install (no 5.0 NuGet), copied next to the tests
+    because LoadedProfileTests builds real Item objects and the test host has no server around it.
+      dotnet test -p:SPTPath="H:\SPT5.X"
+  -->
+  <PropertyGroup>
+    <SPTPath Condition="'$(SPTPath)' == ''">$(SPT_PATH)</SPTPath>
+    <SPTRuntimePath>$(SPTPath.TrimEnd(''))\SPT_Runtime</SPTRuntimePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(SPTRuntimePath)\SPTarkov.Server.Core.dll" Private="true" />
+    <Reference Include="$(SPTRuntimePath)\SPTarkov.Common.dll" Private="true" />
+    <Reference Include="$(SPTRuntimePath)\SPTarkov.DI.dll" Private="true" />
+    <Reference Include="$(SPTRuntimePath)\SPTarkov.Reflection.dll" Private="true" />
+    <Reference Include="$(SPTRuntimePath)\SemanticVersioning.dll" Private="true" />
+    <Reference Include="$(SPTRuntimePath)\FastCloner.dll" Private="true" />
+    <Reference Include="$(SPTRuntimePath)\ZLinq.dll" Private="true" />
+    <Reference Include="$(SPTRuntimePath)\0Harmony.dll" Private="true" />
   </ItemGroup>
 
   <ItemGroup>
