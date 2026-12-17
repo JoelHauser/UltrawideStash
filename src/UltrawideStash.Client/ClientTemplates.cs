@@ -69,18 +69,18 @@ namespace UltrawideStash.Client
 
                 if (factory == null) return "EFT.ItemFactory not found; the game uses the item list as it is";
 
-                _templatesField = AccessTools.Field(factory, "ItemTemplates");
+                _templatesField = Il2CppFields.Field(factory, "ItemTemplates");
 
                 if (_templatesField == null) return "ItemFactory.ItemTemplates not found; the game uses the item list as it is";
 
-                var postfix = new HarmonyMethod(AccessTools.Method(typeof(ClientTemplates), nameof(AfterFactory)));
                 var patched = 0;
 
-                foreach (var ctor in AccessTools.GetDeclaredConstructors(factory))
+                // SPT 5 / IL2CPP: only the game's own constructor, ItemFactory(ItemTemplates). The
+                // interop type also has a managed (IntPtr) wrapper constructor, which the game never runs.
+                var ctor = AccessTools.Constructor(factory, new[] { typeof(JsonType.ItemTemplates) });
+                if (ctor != null)
                 {
-                    if (ctor.IsStatic) continue;
-
-                    harmony.Patch(ctor, postfix: postfix);
+                    new AfterFactoryPatch(ctor).Enable();
                     patched++;
                 }
 
@@ -95,39 +95,36 @@ namespace UltrawideStash.Client
             }
         }
 
-        private static void AfterFactory(object __instance)
+        private static void AfterFactory(EFT.ItemFactory __instance)
         {
             try
             {
-                var templates = _templatesField != null ? _templatesField.GetValue(__instance) as IDictionary : null;
+                // SPT 5 / IL2CPP: typed. The template table is an Il2CppSystem dictionary, which
+                // the 4.1 code's 'as IDictionary' would have quietly turned into null.
+                var templates = __instance != null ? __instance.ItemTemplates : null;
 
                 if (templates == null || _wanted.Count == 0) return;
 
                 var changed = new List<string>();
 
-                foreach (DictionaryEntry entry in templates)
+                foreach (var pair in _wanted)
                 {
-                    var id = entry.Key != null ? entry.Key.ToString() : null;
-                    KeyValuePair<int, int> shape;
+                    EFT.InventoryLogic.ItemTemplate template;
+                    if (!templates.TryGetValue(new EFT.MongoID(pair.Key), out template) || template == null) continue;
 
-                    if (id == null || !_wanted.TryGetValue(id, out shape) || entry.Value == null) continue;
-
-                    var grid = FirstGrid(entry.Value);
+                    var grid = FirstGrid(template);
 
                     if (grid == null) continue;
 
-                    var widthProperty = AccessTools.Property(grid.GetType(), "GridWidth");
-                    var heightProperty = AccessTools.Property(grid.GetType(), "GridHeight");
-
-                    if (widthProperty == null || heightProperty == null) continue;
-
-                    var width = (int)widthProperty.GetValue(grid, null);
-                    var height = (int)heightProperty.GetValue(grid, null);
+                    var id = pair.Key;
+                    var shape = pair.Value;
+                    var width = grid.GridWidth;
+                    var height = grid.GridHeight;
 
                     if (width == shape.Key && height == shape.Value) continue;
 
-                    widthProperty.SetValue(grid, shape.Key, null);
-                    heightProperty.SetValue(grid, shape.Value, null);
+                    grid.GridWidth = shape.Key;
+                    grid.GridHeight = shape.Value;
 
                     changed.Add(id.Substring(0, 6) + " " + width + "x" + height + " -> " + shape.Key + "x" + shape.Value);
                 }
@@ -148,12 +145,11 @@ namespace UltrawideStash.Client
         }
 
         /// <summary>A template's first grid: <c>CompoundItemTemplate.Grids[0]</c>, or null.</summary>
-        private static object FirstGrid(object template)
+        private static EFT.InventoryLogic.Grid FirstGrid(EFT.InventoryLogic.ItemTemplate template)
         {
-            var field = AccessTools.Field(template.GetType(), "Grids");
-            var grids = field != null ? field.GetValue(template) as Array : null;
+            var grids = template.TryCast<EFT.InventoryLogic.CompoundItemTemplate>()?.Grids;
 
-            return grids != null && grids.Length > 0 ? grids.GetValue(0) : null;
+            return grids != null && grids.Length > 0 ? grids[0] : null;
         }
 
         private static string Describe(Dictionary<string, KeyValuePair<int, int>> shapes)
@@ -168,6 +164,17 @@ namespace UltrawideStash.Client
             }
 
             return sb.ToString();
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class AfterFactoryPatch : UltrawideStashTargetPatch
+        {
+            internal AfterFactoryPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPostfix]
+            private static void Postfix(EFT.ItemFactory __instance) => AfterFactory(__instance);
         }
     }
 }

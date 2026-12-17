@@ -21,8 +21,15 @@ namespace UltrawideStash.Server;
 /// exist at compile time, so the answer is built to whichever the running server's
 /// method returns, and handed back through Harmony's boxed <c>__result</c>.
 /// </summary>
-public static class ServeStashPatch
+public sealed class ServeStashPatch : SPTarkov.Reflection.Patching.AbstractPatch
 {
+    /// <summary>SPT 5: an AbstractPatch, under the mod's Harmony id (UnpatchSelf on it still takes both off).</summary>
+    public ServeStashPatch() : base("com.mybutthasarash.ultrawidestash")
+    {
+    }
+
+    protected override MethodBase? GetTargetMethod() => Target();
+
     private static PlayerStashes? players;
 
     /// <summary>Builds the answer for the running server's return type, or null when it is neither.</summary>
@@ -70,6 +77,7 @@ public static class ServeStashPatch
         throw new NotSupportedException($"/client/items returns {returns}, which this version does not know");
     }
 
+    [SPTarkov.Reflection.Patching.PatchPrefix]
     public static bool Prefix(MongoId sessionID, ref object __result)
     {
 #if SIMULATE_REPLACED_ITEMS
@@ -94,8 +102,14 @@ public static class ServeStashPatch
 /// Makes SPT's own <c>InventoryHelper.GetPlayerStashSize</c> answer with a player's own
 /// stash size, so items the server puts in their stash land in columns their game has.
 /// </summary>
-public static class StashSizePatch
+public sealed class StashSizePatch : SPTarkov.Reflection.Patching.AbstractPatch
 {
+    public StashSizePatch() : base("com.mybutthasarash.ultrawidestash")
+    {
+    }
+
+    protected override MethodBase? GetTargetMethod() => Target();
+
     private static PlayerStashes? players;
 
     public static MethodBase Target()
@@ -104,6 +118,7 @@ public static class StashSizePatch
 
     public static void Use(PlayerStashes stashes) => players = stashes;
 
+    [SPTarkov.Reflection.Patching.PatchPostfix]
     public static void Postfix(PmcData pmcData, ref (int, int) __result)
     {
         if (players is null) return;

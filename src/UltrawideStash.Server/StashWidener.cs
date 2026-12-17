@@ -698,15 +698,14 @@ public class StashWidener(
             ServeStashPatch.Use(players, httpResponseUtil);
             StashSizePatch.Use(players);
 
+            // both patches use this id: UnpatchSelf below takes the first off again if the second fails
             var harmony = new HarmonyLib.Harmony("com.mybutthasarash.ultrawidestash");
 
-            harmony.Patch(StashSizePatch.Target(),
-                postfix: new HarmonyLib.HarmonyMethod(typeof(StashSizePatch), nameof(StashSizePatch.Postfix)));
+            new StashSizePatch().Enable();
 
             try
             {
-                harmony.Patch(ServeStashPatch.Target(),
-                    prefix: new HarmonyLib.HarmonyMethod(typeof(ServeStashPatch), nameof(ServeStashPatch.Prefix)));
+                new ServeStashPatch().Enable();
             }
             catch
             {

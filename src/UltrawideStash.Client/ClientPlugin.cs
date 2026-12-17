@@ -1,6 +1,8 @@
 using System;
 using System.Reflection;
 using BepInEx;
+using SPTushonka.Reflection.Il2Cpp;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using HarmonyLib;
@@ -39,13 +41,19 @@ namespace UltrawideStash.Client
     /// runtime and the plugin builds against any install.
     /// </summary>
     [BepInPlugin(PluginGuid, "Ultrawide Stash", PluginVersion)]
-    public class ClientPlugin : BaseUnityPlugin
+    public class ClientPlugin : BasePlugin
     {
+        /// <summary>Set when the plugin could not start: its runner then does nothing.</summary>
+        internal static bool Disabled;
+
+        /// <summary>The loaded plugin, for its runner to call into.</summary>
+        internal static ClientPlugin Instance;
+
         /// <summary>Shared with the server half so the two read as one mod.</summary>
         public const string PluginGuid = "com.mybutthasarash.ultrawidestash";
 
         /// <summary>Must match the csproj's Version.</summary>
-        public const string PluginVersion = "1.1.5";
+        public const string PluginVersion = "2.0.0";
 
         /// <summary>
         /// Every line this plugin writes is prefixed, so one grep finds the whole
@@ -54,6 +62,9 @@ namespace UltrawideStash.Client
         private const string Tag = "[UltrawideStash] ";
 
         private static ManualLogSource _log;
+
+        /// <summary>For UltrawideStashPatch's messages (SPT 5: ModulePatch).</summary>
+        internal static ManualLogSource PatchLog => _log;
 
         /// <summary>
         /// The panel whose grid we are still waiting on, and how many frames we have
@@ -85,9 +96,14 @@ namespace UltrawideStash.Client
         /// </summary>
         private ConfigEntry<bool> _widenTransfers;
 
-        private void Awake()
+        public override void Load()
         {
-            _log = Logger;
+
+            // IL2CPP: BasePlugin is not a MonoBehaviour, so Unity callbacks run on an injected component.
+            Il2CppInjection.RegisterAll(typeof(ClientPlugin).Assembly, Log);
+            Instance = this;
+            AddComponent<ClientPluginRunner>();
+            _log = Log;
 
             // No apostrophes in these keys. BepInEx writes them into an ini and the
             // parser does not survive one.
@@ -142,10 +158,7 @@ namespace UltrawideStash.Client
 
             try
             {
-                new Harmony(PluginGuid).Patch(
-                    GameTypes.SimpleStashPanelShow,
-                    postfix: new HarmonyMethod(
-                        AccessTools.Method(typeof(ClientPlugin), nameof(AfterStashShow))));
+                new AfterStashShowPatch(GameTypes.SimpleStashPanelShow).Enable();
 
                 Say(_widen.Value
                     ? "ready. The stash panel is widened when it opens."
@@ -172,10 +185,7 @@ namespace UltrawideStash.Client
 
             try
             {
-                new Harmony(PluginGuid).Patch(
-                    GameTypes.ItemsPanelShow,
-                    prefix: new HarmonyMethod(
-                        AccessTools.Method(typeof(ClientPlugin), nameof(BeforeItemsShow))));
+                new BeforeItemsShowPatch(GameTypes.ItemsPanelShow).Enable();
             }
             catch (Exception e)
             {
@@ -203,11 +213,12 @@ namespace UltrawideStash.Client
                 {
                     foreach (var m in AccessTools.GetDeclaredMethods(type))
                     {
-                        if (m.Name == "Show" && m.GetParameters().Length == 7) show = m;
+                        // 1.3.5 added two parameters (9 now); the overload is the one taking the trader.
+                        if (m.Name == "Show" && System.Linq.Enumerable.Any(m.GetParameters(), p => p.Name == "trader")) show = m;
                     }
                 }
 
-                _traderStashPanel = type != null ? AccessTools.Field(type, "_stashPanel") : null;
+                _traderStashPanel = type != null ? Il2CppFields.Field(type, "_stashPanel") : null;
 
                 if (show == null || _traderStashPanel == null)
                 {
@@ -215,10 +226,7 @@ namespace UltrawideStash.Client
                     return;
                 }
 
-                new Harmony(PluginGuid).Patch(
-                    show,
-                    postfix: new HarmonyMethod(
-                        AccessTools.Method(typeof(ClientPlugin), nameof(AfterTraderShow))));
+                new AfterTraderShowPatch(show).Enable();
             }
             catch (Exception e)
             {
@@ -250,10 +258,7 @@ namespace UltrawideStash.Client
 
                 if (show == null) return;
 
-                new Harmony(PluginGuid).Patch(
-                    show,
-                    postfix: new HarmonyMethod(
-                        AccessTools.Method(typeof(ClientPlugin), nameof(AfterAddOfferShow))));
+                new AfterAddOfferShowPatch(show).Enable();
             }
             catch (Exception e)
             {
@@ -273,8 +278,8 @@ namespace UltrawideStash.Client
         {
             try
             {
-                var items = __args != null && __args.Length > 1 ? __args[1] as Array : null;
-                var stash = items != null && items.Length > 0 ? items.GetValue(0) : null;
+                var items = __args != null && __args.Length > 1 ? __args[1].TryCast<Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<EFT.InventoryLogic.CompoundItem>>() : null;
+                var stash = items != null && items.Length > 0 ? items[0] : null;
                 var said = OfferWindowWiden.Apply(__instance, GameTypes.FirstGridWidth(stash));
 
                 if (said != null) Say(said);
@@ -298,7 +303,7 @@ namespace UltrawideStash.Client
         {
             try
             {
-                var panel = _traderStashPanel.GetValue(__instance) as MonoBehaviour;
+                var panel = _traderStashPanel.GetValue(__instance)?.TryCast<MonoBehaviour>();
 
                 if (panel == null || __args == null || __args.Length < 3) return;
 
@@ -329,7 +334,7 @@ namespace UltrawideStash.Client
 
             if (property != null) return property.GetValue(from, null);
 
-            var field = type.GetField(name, flags);
+            var field = Il2CppFields.GetField(type, name, flags);
 
             return field != null ? field.GetValue(from) : null;
         }
@@ -440,7 +445,7 @@ namespace UltrawideStash.Client
         /// After the game's own Update, coroutines and animations: put back any widened
         /// transfer or trader screen something else has reset, before it is drawn.
         /// </summary>
-        private void LateUpdate()
+        internal void PluginLateUpdate()
         {
             ScreenWiden.Guard(Say);
         }
@@ -451,7 +456,7 @@ namespace UltrawideStash.Client
         /// and its measurement once the grid exists. Cheap: a handful of null checks on
         /// every frame nothing is opening.
         /// </summary>
-        private void Update()
+        internal void PluginUpdate()
         {
             ScreenWiden.Tick(Say);
 
@@ -459,11 +464,11 @@ namespace UltrawideStash.Client
             {
                 try
                 {
-                    if (_offerGridView == null) _offerGridView = AccessTools.Field(_offerWindow.GetType(), "_gridView");
+                    if (_offerGridView == null) _offerGridView = Il2CppFields.Field(_offerWindow.GetType(), "_gridView");
 
                     var said = OfferWindowWiden.Check(
                         _offerWindow,
-                        _offerGridView != null ? _offerGridView.GetValue(_offerWindow) as Component : null);
+                        _offerGridView != null ? _offerGridView.GetValue(_offerWindow)?.TryCast<Component>() : null);
 
                     if (said != null) Say(said);
                 }
@@ -525,6 +530,68 @@ namespace UltrawideStash.Client
             {
                 _log.LogInfo(Tag + line.TrimEnd('\r'));
             }
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class AfterStashShowPatch : UltrawideStashTargetPatch
+        {
+            internal AfterStashShowPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPostfix]
+            private static void Postfix(MonoBehaviour __instance, object[] __args) => AfterStashShow(__instance, __args);
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class BeforeItemsShowPatch : UltrawideStashTargetPatch
+        {
+            internal BeforeItemsShowPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            private static void Prefix(MonoBehaviour __instance, object[] __args) => BeforeItemsShow(__instance, __args);
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class AfterTraderShowPatch : UltrawideStashTargetPatch
+        {
+            internal AfterTraderShowPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPostfix]
+            private static void Postfix(MonoBehaviour __instance, object[] __args) => AfterTraderShow(__instance, __args);
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class AfterAddOfferShowPatch : UltrawideStashTargetPatch
+        {
+            internal AfterAddOfferShowPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPostfix]
+            private static void Postfix(MonoBehaviour __instance, object[] __args) => AfterAddOfferShow(__instance, __args);
+        }
+    }
+
+    /// <summary>Runs the plugin's Unity callbacks (BasePlugin itself is not a MonoBehaviour on IL2CPP).</summary>
+    public class ClientPluginRunner : UnityEngine.MonoBehaviour
+    {
+        public ClientPluginRunner(System.IntPtr pointer) : base(pointer) { }
+
+        private void Update()
+        {
+            if (ClientPlugin.Disabled || ClientPlugin.Instance == null) return;
+            ClientPlugin.Instance.PluginUpdate();
+        }
+
+        private void LateUpdate()
+        {
+            if (ClientPlugin.Disabled || ClientPlugin.Instance == null) return;
+            ClientPlugin.Instance.PluginLateUpdate();
         }
     }
 }

@@ -113,7 +113,7 @@ namespace UltrawideStash.Client
         {
             if (cap == null) return Refuse(null, chrome, "no stash panel was found");
 
-            var parent = cap.parent as RectTransform;
+            var parent = cap.parent?.TryCast<RectTransform>();
 
             if (parent == null) return Refuse(cap, chrome, "the stash panel has no parent");
 
@@ -152,7 +152,7 @@ namespace UltrawideStash.Client
             }
 
             var stretches =
-                Mathf.Abs(leftSide.anchorMax.x - leftSide.anchorMin.x) > 0.001f;
+                UMath.Abs(leftSide.anchorMax.x - leftSide.anchorMin.x) > 0.001f;
 
             if (!stretches)
             {
@@ -161,8 +161,8 @@ namespace UltrawideStash.Client
                     LeftSideName));
             }
 
-            var vanillaLeft = leftSide.rect.width;
-            var vanillaPanel = cap.rect.width;
+            var vanillaLeft = UMath.Width(leftSide.rect);
+            var vanillaPanel = UMath.Width(cap.rect);
 
             var plan = StashPlan.For(vanillaLeft, vanillaPanel, chrome, reservePerPanel, gridColumns);
 
@@ -176,8 +176,8 @@ namespace UltrawideStash.Client
                     // the layout group re-flows its two panels on the next pass. Stash
                     // Panel is pinned right, so growing it grows it leftwards -- by less
                     // than LeftSide gave up, and the difference is the gap.
-                    leftSide.offsetMax = new Vector2(leftSide.offsetMax.x - plan.Shrink, leftSide.offsetMax.y);
-                    cap.sizeDelta = new Vector2(cap.sizeDelta.x + plan.Grow, cap.sizeDelta.y);
+                    leftSide.offsetMax = new Vector2 { x = leftSide.offsetMax.x - plan.Shrink, y = leftSide.offsetMax.y };
+                    cap.sizeDelta = new Vector2 { x = cap.sizeDelta.x + plan.Grow, y = cap.sizeDelta.y };
                 }
                 else if (stretched == null)
                 {
@@ -220,9 +220,9 @@ namespace UltrawideStash.Client
                 + "gap between them {5:0.0} px.",
                 LeftSideName,
                 vanillaLeft,
-                leftSide.rect.width,
+                UMath.Width(leftSide.rect),
                 vanillaPanel,
-                cap.rect.width,
+                UMath.Width(cap.rect),
                 GapPixels + BaseGapPixels));
 
             if (plan.Columns < plan.Potential)
@@ -264,48 +264,46 @@ namespace UltrawideStash.Client
         {
             if (root == null) return null;
 
-            var host = root.parent as RectTransform;
+            var host = root.parent?.TryCast<RectTransform>();
 
             if (host == null) return null;
 
-            var before = root.rect.width;
+            var before = UMath.Width(root.rect);
 
             // Already as wide as what holds it: UIScale.Reloaded, or a 16:9 screen
             // where the frame and the canvas are the same 1920.
-            if (before >= host.rect.width - 1f) return null;
+            if (before >= UMath.Width(host.rect) - 1f) return null;
 
             // The stash panel must be pinned to the right edge for the stretch to
             // carry it there. It is in vanilla (anchor x 1..1); anything else is a
             // layout this has not seen, and stretching it would be a guess.
-            if (Mathf.Abs(cap.anchorMin.x - 1f) > 0.001f || Mathf.Abs(cap.anchorMax.x - 1f) > 0.001f)
+            if (UMath.Abs(cap.anchorMin.x - 1f) > 0.001f || UMath.Abs(cap.anchorMax.x - 1f) > 0.001f)
             {
                 return null;
             }
 
             var panelRightMargin = -cap.offsetMax.x;
 
-            root.anchorMin = new Vector2(0f, root.anchorMin.y);
-            root.anchorMax = new Vector2(1f, root.anchorMax.y);
-            root.offsetMin = new Vector2(0f, root.offsetMin.y);
-            root.offsetMax = new Vector2(0f, root.offsetMax.y);
+            root.anchorMin = new Vector2 { x = 0f, y = root.anchorMin.y };
+            root.anchorMax = new Vector2 { x = 1f, y = root.anchorMax.y };
+            root.offsetMin = new Vector2 { x = 0f, y = root.offsetMin.y };
+            root.offsetMax = new Vector2 { x = 0f, y = root.offsetMax.y };
 
-            leftSide.anchorMin = new Vector2(0f, leftSide.anchorMin.y);
-            leftSide.anchorMax = new Vector2(1f, leftSide.anchorMax.y);
-            leftSide.offsetMin = new Vector2(StashPlan.StretchedLeftMargin, leftSide.offsetMin.y);
-            leftSide.offsetMax = new Vector2(
-                StashPlan.StretchedLeftSideRightOffset(cap.rect.width, panelRightMargin),
-                leftSide.offsetMax.y);
+            leftSide.anchorMin = new Vector2 { x = 0f, y = leftSide.anchorMin.y };
+            leftSide.anchorMax = new Vector2 { x = 1f, y = leftSide.anchorMax.y };
+            leftSide.offsetMin = new Vector2 { x = StashPlan.StretchedLeftMargin, y = leftSide.offsetMin.y };
+            leftSide.offsetMax = new Vector2 { x = StashPlan.StretchedLeftSideRightOffset(UMath.Width(cap.rect), panelRightMargin), y = leftSide.offsetMax.y };
 
             return string.Format(
                 "stretched: the inventory screen was a {0:0.0} px frame in a {1:0.0} px "
                 + "canvas; it now fills it, as UIScale.Reloaded would make it.",
-                before, root.rect.width);
+                before, UMath.Width(root.rect));
         }
 
         /// <summary>Record a panel that cannot be widened, and say why.</summary>
         private static string Refuse(RectTransform cap, float chrome, string why)
         {
-            var shown = cap != null ? StashPlan.ColumnsThatFit(cap.rect.width - chrome) : 0;
+            var shown = cap != null ? StashPlan.ColumnsThatFit(UMath.Width(cap.rect) - chrome) : 0;
 
             Last = StashPlan.Refused(shown, why);
 
@@ -435,7 +433,7 @@ namespace UltrawideStash.Client
             return string.Format(
                 "in raid: inventory screen put back as it was, stash panel {0:0.0} px. "
                 + "It widens again the next time the stash opens in the menu.",
-                cap.rect.width);
+                UMath.Width(cap.rect));
         }
 
         // ---- the watch -------------------------------------------------------------
@@ -541,7 +539,7 @@ namespace UltrawideStash.Client
 
         private static bool Near(Vector2 a, Vector2 b)
         {
-            return Mathf.Abs(a.x - b.x) < 0.5f && Mathf.Abs(a.y - b.y) < 0.5f;
+            return UMath.Abs(a.x - b.x) < 0.5f && UMath.Abs(a.y - b.y) < 0.5f;
         }
 
         /// <summary>
@@ -551,7 +549,7 @@ namespace UltrawideStash.Client
         /// </summary>
         private static RectTransform FindScreenRoot(RectTransform from)
         {
-            for (var node = from; node != null; node = node.parent as RectTransform)
+            for (var node = from; node != null; node = node.parent?.TryCast<RectTransform>())
             {
                 foreach (var c in node.GetComponents(typeof(Component)))
                 {
@@ -570,7 +568,7 @@ namespace UltrawideStash.Client
         {
             for (var i = 0; i < parent.childCount; i++)
             {
-                var child = parent.GetChild(i) as RectTransform;
+                var child = parent.GetChild(i)?.TryCast<RectTransform>();
 
                 if (child != null
                     && string.Equals(child.name, name, StringComparison.Ordinal))

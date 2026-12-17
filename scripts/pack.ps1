@@ -90,7 +90,7 @@ $version = $serverCsprojVersion
 Write-Host ''
 Write-Host "Building $version" -ForegroundColor Cyan
 
-dotnet build $serverProj -c Release -v minimal --nologo
+dotnet build $serverProj -c Release -v minimal --nologo "-p:SPTPath=$SPTPath"
 if ($LASTEXITCODE -ne 0) { Write-Host 'Server build failed.' -ForegroundColor Red; exit 1 }
 
 dotnet build $clientProj -c Release -v minimal --nologo "-p:SPTPath=$SPTPath"
@@ -102,7 +102,7 @@ if (-not $SkipTests) {
     Write-Host ''
     Write-Host 'Running the logic suite' -ForegroundColor Cyan
 
-    dotnet test $testProj -v minimal --nologo
+    dotnet test $testProj -v minimal --nologo "-p:SPTPath=$SPTPath"
     if ($LASTEXITCODE -ne 0) { Write-Host 'Logic tests failed.' -ForegroundColor Red; exit 1 }
 
     Write-Host ''
@@ -114,31 +114,10 @@ if (-not $SkipTests) {
 
 # ---- reference hygiene -------------------------------------------------------
 #
-# The client must not carry an Assembly-CSharp reference. If it ever does, it will
-# load on this machine and fail on a launched install where the delta has renamed
-# the types -- the exact failure the no-reference design exists to prevent.
+# SPT 5: the client is built against BepInEx's generated interop assemblies on purpose (they carry
+# the real names), so the 4.1 "no Assembly-CSharp reference" rule does not apply.
 
 $clientDll = Join-Path $root 'src\UltrawideStash.Client\bin\Release\UltrawideStash.Probe.dll'
-$cecil = Join-Path $SPTPath 'SPT_Runtime\Mono.Cecil.dll'
-
-if ((Test-Path $cecil) -and (Test-Path $clientDll)) {
-    Add-Type -Path $cecil
-    $asm = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($clientDll)
-    $refs = $asm.MainModule.AssemblyReferences | ForEach-Object { $_.Name }
-    $asm.Dispose()
-
-    $bad = $refs | Where-Object { $_ -match 'Assembly-CSharp|^spt-' }
-
-    if ($bad) {
-        Write-Host ''
-        Write-Host "Client references game code it must not: $($bad -join ', ')" -ForegroundColor Red
-        exit 1
-    }
-
-    Write-Host ''
-    Write-Host "Client references: $($refs -join ', ')" -ForegroundColor DarkGray
-    Write-Host 'No Assembly-CSharp, no spt-* reference.' -ForegroundColor Green
-}
 
 # ---- stage -------------------------------------------------------------------
 
@@ -194,11 +173,21 @@ Get-ChildItem $dist -Recurse -File | ForEach-Object {
 $releases = Join-Path $root 'releases'
 New-Item -ItemType Directory -Force -Path $releases | Out-Null
 
-$zip = Join-Path $releases "UltrawideStash_V$version.zip"
+$zip = Join-Path $releases "UltrawideStash_V$version-SPT5.0.zip"
 
 if (Test-Path $zip) { Remove-Item $zip -Force }
 
-Compress-Archive -Path (Join-Path $dist '*') -DestinationPath $zip
+# Entries written by hand with forward slashes: PowerShell 5.1's Compress-Archive stores
+# backslashes, which some extractors and mod managers turn into file names, not folders.
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$archive = [System.IO.Compression.ZipFile]::Open($zip, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+    Get-ChildItem $dist -Recurse -File | ForEach-Object {
+        $entry = $_.FullName.Substring($dist.Length + 1).Replace('\', '/')
+        [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $_.FullName, $entry, [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    }
+}
+finally { $archive.Dispose() }
 
 Write-Host ''
 Write-Host "Packed $zip" -ForegroundColor Green

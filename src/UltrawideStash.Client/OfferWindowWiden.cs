@@ -77,7 +77,7 @@ namespace UltrawideStash.Client
             }
 
             var canvas = window.GetComponentInParent<Canvas>();
-            var canvasWidth = canvas != null ? ((RectTransform)canvas.rootCanvas.transform).rect.width : 0f;
+            var canvasWidth = canvas != null ? UMath.Width((canvas.rootCanvas.transform.Cast<RectTransform>()).rect) : 0f;
             var room = canvasWidth - 2f * EdgeMargin - v.InnerWidth;
             var capped = canvasWidth > 0f && grow > room;
 
@@ -119,9 +119,9 @@ namespace UltrawideStash.Client
 
             if (!Saved.TryGetValue(window.GetInstanceID(), out var v) || !v.Scroll || !v.Inner) return null;
 
-            var grid = gridView != null ? gridView.transform as RectTransform : null;
-            var drawn = grid != null ? grid.rect.width : 0f;
-            var viewport = v.Scroll.rect.width;
+            var grid = gridView != null ? gridView.transform?.TryCast<RectTransform>() : null;
+            var drawn = grid != null ? UMath.Width(grid.rect) : 0f;
+            var viewport = UMath.Width(v.Scroll.rect);
             var spare = viewport - drawn;
 
             var canvas = window.GetComponentInParent<Canvas>();
@@ -129,14 +129,14 @@ namespace UltrawideStash.Client
 
             if (canvas != null)
             {
-                var c = (RectTransform)canvas.rootCanvas.transform;
-                var corners = new Vector3[4];
+                var c = canvas.rootCanvas.transform.Cast<RectTransform>();
+                var corners = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4); // IL2CPP array: filled in place
 
                 v.Inner.GetWorldCorners(corners);
 
                 var a = c.InverseTransformPoint(corners[0]);
                 var b = c.InverseTransformPoint(corners[2]);
-                var half = c.rect.width / 2f;
+                var half = UMath.Width(c.rect) / 2f;
 
                 onScreen = a.x >= -half - 1f && b.x <= half + 1f
                     ? string.Format("; window x {0:0}..{1:0}, on screen", a.x, b.x)
@@ -162,8 +162,8 @@ namespace UltrawideStash.Client
 
             if (Saved.TryGetValue(id, out var known) && known.Inner && known.Part && known.Element) return known;
 
-            var inner = AccessTools.Property(window.GetType(), "WindowTransform")?.GetValue(window, null) as RectTransform;
-            var gridView = AccessTools.Field(window.GetType(), "_gridView")?.GetValue(window) as Component;
+            var inner = AccessTools.Property(window.GetType(), "WindowTransform")?.GetValue(window, null)?.TryCast<RectTransform>();
+            var gridView = Il2CppFields.Field(window.GetType(), "_gridView")?.GetValue(window)?.TryCast<Component>();
 
             if (inner == null || gridView == null) return null;
 
@@ -171,7 +171,7 @@ namespace UltrawideStash.Client
             RectTransform part = null;
             Component element = null;
 
-            for (var n = gridView.transform.parent as RectTransform; n != null && n != inner; n = n.parent as RectTransform)
+            for (var n = gridView.transform.parent?.TryCast<RectTransform>(); n != null && n != inner; n = n.parent?.TryCast<RectTransform>())
             {
                 if (scroll == null)
                 {
@@ -198,10 +198,10 @@ namespace UltrawideStash.Client
 
             if (_preferred == null || _min == null) return null;
 
-            var chrome = part.rect.width - scroll.rect.width;
+            var chrome = UMath.Width(part.rect) - UMath.Width(scroll.rect);
 
             // Sanity: the window as read off the game, give or take.
-            if (chrome < 0f || chrome > 200f || part.rect.width < 300f || inner.rect.width < part.rect.width) return null;
+            if (chrome < 0f || chrome > 200f || UMath.Width(part.rect) < 300f || UMath.Width(inner.rect) < UMath.Width(part.rect)) return null;
 
             var v = new Vanilla
             {
@@ -209,8 +209,8 @@ namespace UltrawideStash.Client
                 Part = part,
                 Scroll = scroll,
                 Element = element,
-                InnerWidth = inner.rect.width,
-                PartWidth = part.rect.width,
+                InnerWidth = UMath.Width(inner.rect),
+                PartWidth = UMath.Width(part.rect),
                 Chrome = chrome,
                 Preferred = (float)_preferred.GetValue(element, null),
                 Min = (float)_min.GetValue(element, null),
@@ -231,15 +231,15 @@ namespace UltrawideStash.Client
         /// <summary>Set a rect's width about its current centre, whatever its anchors.</summary>
         private static void SetWidth(RectTransform rt, float width)
         {
-            var grow = width - rt.rect.width;
+            var grow = width - UMath.Width(rt.rect);
 
             if (Math.Abs(grow) < 0.01f) return;
 
             var left = grow * rt.pivot.x;
             var right = grow - left;
 
-            rt.offsetMin = new Vector2(rt.offsetMin.x - left, rt.offsetMin.y);
-            rt.offsetMax = new Vector2(rt.offsetMax.x + right, rt.offsetMax.y);
+            rt.offsetMin = new Vector2 { x = rt.offsetMin.x - left, y = rt.offsetMin.y };
+            rt.offsetMax = new Vector2 { x = rt.offsetMax.x + right, y = rt.offsetMax.y };
         }
 
         private static MethodInfo _correct;
