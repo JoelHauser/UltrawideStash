@@ -53,7 +53,7 @@ namespace UltrawideStash.Client
         public const string PluginGuid = "com.mybutthasarash.ultrawidestash";
 
         /// <summary>Must match the csproj's Version.</summary>
-        public const string PluginVersion = "2.0.0";
+        public const string PluginVersion = "2.0.1";
 
         /// <summary>
         /// Every line this plugin writes is prefixed, so one grep finds the whole
@@ -447,6 +447,15 @@ namespace UltrawideStash.Client
         /// </summary>
         internal void PluginLateUpdate()
         {
+            // Another mod may rewrite the inventory layout a few frames after it opens
+            // (UIScale does, from a coroutine). Coroutines resume after every Update, so
+            // checking from Update let one frame be drawn at that mod's narrow layout --
+            // a visible jutter on every open. From LateUpdate the widening is back on
+            // before the frame is drawn.
+            var rewatched = StashWiden.Watch();
+
+            if (rewatched != null) Say(rewatched);
+
             ScreenWiden.Guard(Say);
         }
 
@@ -479,12 +488,6 @@ namespace UltrawideStash.Client
 
                 _offerWindow = null;
             }
-
-            // Another mod may rewrite the inventory layout a few frames after it opens
-            // (UIScale.Reloaded does); the widening is re-applied if so.
-            var rewatched = StashWiden.Watch();
-
-            if (rewatched != null) Say(rewatched);
 
             if (_pending == null) return;
 

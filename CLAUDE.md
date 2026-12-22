@@ -20,6 +20,11 @@ worked under UIScale.Reloaded (1.0.5)*, before trusting any "verified" below.
 State 2026-12-16: 2.0.0, installed in H:\SPT5.X, loads without errors on BepInEx be.86 / Il2CppInterop 1.6.25 / SPTushonka 40f94a9 (EFT
 1.3.5, IL2CPP). RELEASED on GitHub 2026-12-19 as v2.0.0 ("(SPT 5.0)", not marked Latest: the 4.1 release stays Latest), branch spt-5.0 pushed; installed in H:\SPT5.X = the release zip. Fixes asked for on 5.0 stay on this branch: don't edit the 4.1 source for them without asking Joel.
 
+**2.0.1, 2026-12-22:** the character screen juttered for one frame on every open. The installed UIScale port rewrites LeftSide and the stash panel
+from a coroutine three frames after `InventoryScreen.Show`; coroutines resume after every Update, and `StashWiden.Watch` ran from Update, so one
+frame drew UIScale's narrow layout. `Watch` now runs from `PluginLateUpdate`, before `ScreenWiden.Guard`. Confirmed fixed in game in H:\5PT. The 4.1
+source (main) still calls `Watch` from Update: same flaw under UIScale.Reloaded, left alone.
+
 - **Every patch goes through SPT's `ModulePatch`** (`UltrawideStashPatch.cs`): SPT will disable 5.0 client mods that patch with `[HarmonyPatch]`, `PatchAll` or
   `harmony.Patch` (analyzer SPT0014; not enforced as of 2026-12-16). One small class per target, next to the method it forwards to.
   All share the mod's Harmony id, so `UnpatchSelf` on it still takes them off. Where notes below say "Harmony hooks", on 5.0 read this.
