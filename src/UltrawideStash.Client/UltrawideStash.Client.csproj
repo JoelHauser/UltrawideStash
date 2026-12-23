@@ -11,7 +11,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>UltrawideStash.Probe</AssemblyName>
     <RootNamespace>UltrawideStash.Client</RootNamespace>
-    <Version>2.0.1</Version>
+    <Version>2.0.2</Version>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

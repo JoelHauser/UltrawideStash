@@ -25,6 +25,18 @@ from a coroutine three frames after `InventoryScreen.Show`; coroutines resume af
 frame drew UIScale's narrow layout. `Watch` now runs from `PluginLateUpdate`, before `ScreenWiden.Guard`. Confirmed fixed in game in H:\5PT. The 4.1
 source (main) still calls `Watch` from Update: same flaw under UIScale.Reloaded, left alone.
 
+**2.0.2, 2026-12-23 (Forge issue #6). Source pushed; NOT built, run in game or released:** at 3440x1440 the character screen was back at 16:9 after a raid. 1.3.5 dropped `inRaid` from
+`SimpleStashPanel.Show`, so `RaidWorldPresent` guesses from the game world; the likely cause is a world that outlives the raid (inferred, not observed: the
+reporter's log is five lines, and `widened:` is only logged once per launch so its absence proves nothing). `OwnStash.IsShown` now overrides the guess: every menu
+route passes the controller's own `Inventory.Stash`, a raid passes a crate (read from the 4.1 assembly). Confirmed cause = the log line `still has a raid world
+loaded`. The 4.1 line gets the real flag and is not affected.
+
+Left to do for 2.0.2, on a machine whose SPT 5.0 has been launched once (the client needs `BepInEx\interop`):
+1. Build with `scripts\pack.ps1 -SPTPath <5.0 install>`, then the analyzer and jitcheck below. The client has only been part-compiled, without the game and Unity types.
+2. In game: open the character screen, run a raid, open a crate in it (must stay vanilla), exit, open the character screen again (must be wide). Look for the log line.
+3. Still 16:9 without that line: the cause is something else. Ask MrReckr for the whole `LogOutput.log`.
+The 291 logic tests pass with `-p:SPTPath=C:\SPT`; they need only `SPT_Runtime`, so they run on the work machine, whose 5.0 worktree is `CODE\UltrawideStash-spt5`.
+
 - **Every patch goes through SPT's `ModulePatch`** (`UltrawideStashPatch.cs`): SPT will disable 5.0 client mods that patch with `[HarmonyPatch]`, `PatchAll` or
   `harmony.Patch` (analyzer SPT0014; not enforced as of 2026-12-16). One small class per target, next to the method it forwards to.
   All share the mod's Harmony id, so `UnpatchSelf` on it still takes them off. Where notes below say "Harmony hooks", on 5.0 read this.
