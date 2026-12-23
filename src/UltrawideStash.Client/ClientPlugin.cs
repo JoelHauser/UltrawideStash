@@ -53,7 +53,7 @@ namespace UltrawideStash.Client
         public const string PluginGuid = "com.mybutthasarash.ultrawidestash";
 
         /// <summary>Must match the csproj's Version.</summary>
-        public const string PluginVersion = "2.0.1";
+        public const string PluginVersion = "2.0.2";
 
         /// <summary>
         /// Every line this plugin writes is prefixed, so one grep finds the whole
@@ -307,8 +307,8 @@ namespace UltrawideStash.Client
 
                 if (panel == null || __args == null || __args.Length < 3) return;
 
-                var inventory = Member(__args[2], "Inventory");
-                var columns = GameTypes.FirstGridWidth(Member(inventory, "Stash"));
+                var inventory = OwnStash.Member(__args[2], "Inventory");
+                var columns = GameTypes.FirstGridWidth(OwnStash.Member(inventory, "Stash"));
 
                 if (columns <= 0) return;
 
@@ -318,25 +318,6 @@ namespace UltrawideStash.Client
             {
                 Say("trader: could not lay the screen out on open -- " + e.Message);
             }
-        }
-
-        /// <summary>A public property or field by name, or null.</summary>
-        private static object Member(object from, string name)
-        {
-            if (from == null) return null;
-
-            // Plain reflection: AccessTools logs a warning for every miss, and one of
-            // the two is always a miss.
-            const BindingFlags flags = BindingFlags.Public | BindingFlags.Instance;
-
-            var type = from.GetType();
-            var property = type.GetProperty(name, flags);
-
-            if (property != null) return property.GetValue(from, null);
-
-            var field = Il2CppFields.GetField(type, name, flags);
-
-            return field != null ? field.GetValue(from) : null;
         }
 
         /// <summary>
@@ -364,6 +345,28 @@ namespace UltrawideStash.Client
             var said = StashWiden.Restore();
 
             if (said != null) Say(said);
+        }
+
+        private static bool _staleWorldSaid;
+
+        /// <summary>
+        /// Whether a <c>SimpleStashPanel.Show</c> is a raid's. The player's own stash never
+        /// is, whatever the game world says: one left over from the last raid used to keep
+        /// the character screen at 16:9 afterwards (Forge issue #6).
+        /// </summary>
+        private static bool StashShownInRaid(object[] args)
+        {
+            if (!GameTypes.InRaid(args, GameTypes.SimpleStashPanelShowInRaid)) return false;
+
+            if (!OwnStash.IsShown(args)) return true;
+
+            if (!_staleWorldSaid)
+            {
+                _staleWorldSaid = true;
+                Say("the game still has a raid world loaded, but this is your own stash, so it is widened.");
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -398,7 +401,7 @@ namespace UltrawideStash.Client
                 case StashScreen.Trader:
                     // The trader screen is a menu screen and passes inRaid false; the
                     // check is only so nothing here could ever run on a raid screen.
-                    if (kind == StashScreen.Trader && GameTypes.InRaid(__args, GameTypes.SimpleStashPanelShowInRaid)) return;
+                    if (kind == StashScreen.Trader && StashShownInRaid(__args)) return;
 
                     ScreenWiden.Begin(
                         __instance,
@@ -415,7 +418,7 @@ namespace UltrawideStash.Client
                     return;
             }
 
-            if (GameTypes.InRaid(__args, GameTypes.SimpleStashPanelShowInRaid))
+            if (StashShownInRaid(__args))
             {
                 _pending = null;
 
