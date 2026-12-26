@@ -8,17 +8,17 @@
     <AssemblyName>UltrawideStash.Server</AssemblyName>
 
     <!-- Must match ModMetadata.Version. Two places, and they have to agree. -->
-    <Version>1.1.5</Version>
+    <Version>2.5.0</Version>
 
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="SPTarkov.Reflection" Version="4.1.2">
+    <PackageReference Include="SPTarkov.Reflection" Version="4.1.0">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
-    <PackageReference Include="SPTarkov.Server.Core" Version="4.1.2">
+    <PackageReference Include="SPTarkov.Server.Core" Version="4.1.0">
       <ExcludeAssets>runtime</ExcludeAssets>
     </PackageReference>
   </ItemGroup>

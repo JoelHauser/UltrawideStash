@@ -14,7 +14,7 @@
     <Nullable>disable</Nullable>
 
     <!-- Must match ClientPlugin.PluginVersion. Two places, and they have to agree. -->
-    <Version>1.1.5</Version>
+    <Version>2.5.0</Version>
 
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

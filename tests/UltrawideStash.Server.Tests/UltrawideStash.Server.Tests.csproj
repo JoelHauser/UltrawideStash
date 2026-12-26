@@ -17,7 +17,7 @@
       ship a second copy of SPT into the server. LoadedProfileTests builds real Item
       objects, and the test host has no server around it to supply the types.
     -->
-    <PackageReference Include="SPTarkov.Server.Core" Version="4.1.2" />
+    <PackageReference Include="SPTarkov.Server.Core" Version="4.1.0" />
   </ItemGroup>
 
   <ItemGroup>
