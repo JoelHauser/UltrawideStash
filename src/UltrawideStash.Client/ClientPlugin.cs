@@ -53,7 +53,7 @@ namespace UltrawideStash.Client
         public const string PluginGuid = "com.mybutthasarash.ultrawidestash";
 
         /// <summary>Must match the csproj's Version.</summary>
-        public const string PluginVersion = "2.0.2";
+        public const string PluginVersion = "2.5.0";
 
         /// <summary>
         /// Every line this plugin writes is prefixed, so one grep finds the whole

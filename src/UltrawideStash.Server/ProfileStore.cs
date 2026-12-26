@@ -393,40 +393,27 @@ public static class ProfileStore
     }
 
     /// <summary>
-    /// <c>ItemRotation</c> is <c>Horizontal = 0, Vertical = 1</c> and lands in the JSON
-    /// as either the number or the name. Anything unrecognised is read as rotated,
-    /// because that is the reading that claims the larger vertical footprint, and
-    /// over-reporting height is the safe direction.
+    /// <c>ItemRotation</c> is <c>Horizontal = 0, Vertical = 1</c>. SPT 5 writes the number,
+    /// SPT 4.1 a mix of both, and both are read here.
+    ///
+    /// ## Fixed in 2.5.0 (Forge issue #7)
+    ///
+    /// A number parsed from text is not an <c>int</c> inside a <see cref="JsonNode"/> until
+    /// asked for as one, so every rotated item saved as one was read as unrotated. One in the
+    /// last column then looked as if it stuck out of the stash: it was moved on every
+    /// server start, by the wrong footprint, on top of other items, and the game cleared
+    /// the overlap onto the Sorting Table.
     /// </summary>
     private static int ReadRotation(JsonObject loc)
     {
-        var node = loc["r"];
+        if (loc["r"] is not JsonValue value) return 0;
 
-        if (node is null) return 0;
+        if (value.TryGetValue<int>(out var number)) return number == 0 ? 0 : StashRepack.Vertical;
 
-        try
-        {
-            var value = node.GetValue<object>();
+        if (!value.TryGetValue<string>(out var name)) return 0;
 
-            if (value is int i) return i;
-        }
-        catch
-        {
-            // Not a number; fall through to the string reading.
-        }
-
-        try
-        {
-            var s = node.GetValue<string>();
-
-            if (string.Equals(s, "Horizontal", StringComparison.OrdinalIgnoreCase)) return 0;
-            if (s == "0") return 0;
-
-            return StashRepack.Vertical;
-        }
-        catch
-        {
-            return 0;
-        }
+        return name == "0" || string.Equals(name, "Horizontal", StringComparison.OrdinalIgnoreCase)
+            ? 0
+            : StashRepack.Vertical;
     }
 }
